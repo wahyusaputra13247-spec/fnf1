@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b12">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Rhythm Duel — game ritme 5 lagu orisinal. Pilih lawan, kalahkan mereka dengan irama.">
+<meta name="author" content="Studio Lentera">
+<title>Rhythm Duel — 5 Lagu</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b0b12'/%3E%3Cpath d='M16 32 L28 20 M16 32 L28 44 M48 32 L36 20 M48 32 L36 44' stroke='%23f0c060' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0b0b12; --panel:#151520; --ink:#f0e8f0;
+    --hit:#48e8a0; --miss:#e84848; --gold:#f0c060;
+    --sans:'Trebuchet MS', Verdana, sans-serif;
+    --display:Impact, 'Arial Black', sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; height:100%; overflow:hidden; background:var(--bg);}
+  body{
+    font-family:var(--sans); color:var(--ink);
+    user-select:none; -webkit-user-select:none; touch-action:none;
+    overscroll-behavior:none; -webkit-text-size-adjust:100%;
+  }
+  #game{position:fixed; inset:0; width:100%; height:100%; display:block; z-index:1;}
+  #hud{position:fixed; inset:0; pointer-events:none; z-index:10;
+    display:none; flex-direction:column; justify-content:space-between;}
+  #hud.on{display:flex;}
+  .health-container{width:100%; height:22px; background:#222; display:flex; border-bottom:2px solid #000;}
+  .health-left{width:50%; background:#c060f0; transition:width .1s; height:100%;}
+  .health-right{flex:1; background:var(--hit); height:100%;}
+  .top-stats{position:absolute; top:36px; right:16px; text-align:right; font-family:var(--display); letter-spacing:1px;}
+  .top-stats .score{font-size:30px; color:#fff; text-shadow:0 2px 0 #000, 0 4px 8px rgba(0,0,0,.5);}
+  .top-stats .combo{font-size:18px; color:var(--hit); text-shadow:0 2px 0 #000;}
+  .top-stats .acc{font-size:13px; color:#a0a0b0; font-family:var(--sans); margin-top:2px;}
+  .control-hint{position:absolute; bottom:20px; left:20px; color:#666; font-size:13px; line-height:1.6;}
+  .control-hint b{color:#aaa;}
+  .screen{position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:24px; background:rgba(11,11,18,.96); backdrop-filter:blur(4px); transition:opacity .35s, visibility .35s; overflow-y:auto;}
+  .screen.hide{opacity:0; visibility:hidden; pointer-events:none;}
+  .card{width:100%; max-width:500px; background:var(--panel); border:2px solid #333;
+    border-radius:12px; padding:30px 24px; box-shadow:0 12px 32px rgba(0,0,0,.6); text-align:center;}
+  .eyebrow{font-size:12px; letter-spacing:.2em; text-transform:uppercase; color:var(--gold); font-weight:bold;}
+  h1{font-family:var(--display); font-size:42px; line-height:1; margin:10px 0 0; color:#fff; letter-spacing:1px; text-shadow:0 4px 0 #333;}
+  h2{font-family:var(--display); font-size:30px; margin:0 0 10px; color:#fff;}
+  p{margin:0; font-size:15px; line-height:1.6; color:#b0b0c0;}
+  .menu{display:flex; flex-direction:column; gap:10px; margin-top:24px;}
+  .btn{display:flex; align-items:center; justify-content:center; gap:10px;
+    min-height:52px; padding:12px 22px; font-family:var(--display); font-size:19px;
+    color:#fff; background:#222; border:2px solid #444; border-radius:8px;
+    cursor:pointer; transition:transform .1s, background .15s; text-align:center; letter-spacing:1px;}
+  .btn:hover{background:#333; border-color:#fff;}
+  .btn:active{transform:translateY(2px);}
+  .btn:focus-visible{outline:2px solid var(--gold); outline-offset:2px;}
+  .btn.primary{background:#c060f0; color:#fff; border-color:#fff;}
+  .btn.primary:hover{background:#d070ff;}
+  
+  .song-list{display:grid; gap:8px; margin-top:16px; max-height:45vh; overflow-y:auto; padding-right:4px;}
+  .song-list::-webkit-scrollbar{width:6px;}
+  .song-list::-webkit-scrollbar-thumb{background:#444; border-radius:3px;}
+  .song-item{display:flex; align-items:center; gap:12px; padding:12px 16px;
+    background:#222; border:2px solid #444; border-radius:10px; cursor:pointer;
+    transition:border-color .15s, background .15s; text-align:left; width:100%;}
+  .song-item:hover{border-color:var(--gold); background:#2a2a3a;}
+  .song-item:focus-visible{outline:2px solid var(--gold); outline-offset:2px;}
+  .song-item .icon{width:40px; height:40px; border-radius:8px; display:grid; place-items:center; flex:none;
+    font-family:var(--display); font-size:20px; color:#fff;}
+  .song-item .info{flex:1; min-width:0;}
+  .song-item .name{font-family:var(--display); font-size:16px; color:#fff; letter-spacing:.5px;}
+  .song-item .desc{font-size:11px; color:#888; margin-top:2px;}
+  .song-item .best{font-family:var(--sans); font-size:11px; color:var(--gold); letter-spacing:.05em; text-transform:uppercase; white-space:nowrap;}
+  
+  #modal{position:fixed; inset:0; z-index:40; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.85);}
+  #modal.on{display:flex;}
+  #touchPad{position:fixed; left:0; right:0; bottom:0; height:130px; z-index:15;
+    display:none; padding:0 10px calc(10px + env(safe-area-inset-bottom)); gap:10px;}
+  #touchPad.on{display:flex;}
+  .tbtn{flex:1; background:rgba(21,21,32,.7); border:2px solid #444;
+    border-radius:12px; display:grid; place-items:center; cursor:pointer; touch-action:none;}
+  .tbtn svg{width:38px; height:38px; fill:#aaa; transition:fill .1s;}
+  .tbtn:active, .tbtn.pressed{border-color:#fff; background:rgba(255,255,255,.15);}
+  .tbtn:active svg, .tbtn.pressed svg{fill:#fff;}
+  @media (max-width:480px){
+    .card{padding:22px 16px;}
+    h1{font-size:32px;}
+    .top-stats{top:30px;}
+    .top-stats .score{font-size:24px;}
+    .control-hint{display:none;}
+    .song-item .desc{display:none;}
+  }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms !important; transition-duration:.001ms !important;}}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Area permainan Rhythm Duel"></canvas>
+
+<div id="hud" aria-hidden="true">
+  <div class="health-container">
+    <div class="health-left" id="healthLeft"></div>
+    <div class="health-right" id="healthRight"></div>
+  </div>
+  <div class="top-stats">
+    <div class="score" id="hudScore">0</div>
+    <div class="combo" id="hudCombo">0x</div>
+    <div class="acc" id="hudAcc">100%</div>
+  </div>
+  <div class="control-hint">
+    <b>W A S D</b> / <b>Panah</b> untuk menekan. <b>P/Esc</b> jeda.
+  </div>
+</div>
+
+<div id="touchPad">
+  <button class="tbtn" data-lane="0" aria-label="Kiri"><svg viewBox="0 0 24 24"><path d="M15 4 L7 12 L15 20 Z"/></svg></button>
+  <button class="tbtn" data-lane="1" aria-label="Bawah"><svg viewBox="0 0 24 24"><path d="M4 7 L12 15 L20 7 Z"/></svg></button>
+  <button class="tbtn" data-lane="2" aria-label="Atas"><svg viewBox="0 0 24 24"><path d="M4 17 L12 9 L20 17 Z"/></svg></button>
+  <button class="tbtn" data-lane="3" aria-label="Kanan"><svg viewBox="0 0 24 24"><path d="M9 4 L17 12 L9 20 Z"/></svg></button>
+</div>
+
+<section id="screenMenu" class="screen">
+  <div class="card">
+    <div class="eyebrow">Rhythm Duel</div>
+    <h1>PILIH LAGU</h1>
+    <div class="song-list" id="songList"></div>
+    <div class="menu" style="margin-top:16px;">
+      <button id="btnHow" class="btn">Cara Bermain</button>
+    </div>
+  </div>
+</section>
+
+<section id="screenHow" class="screen hide">
+  <div class="card">
+    <h2>Cara Bermain</h2>
+    <p style="text-align:left; margin-bottom:16px;">
+      Panah jatuh dari atas ke kotak target.<br><br>
+      Panah <b style="color:#c060f0;">berwarna</b> = lawan yang nyanyi. Kamu diam saja.<br>
+      Panah <b style="color:var(--hit);">hijau</b> = giliranmu. Tekan panah yang sama saat berada di kotak target.<br><br>
+      <b>Desktop:</b> Panah Kiri / Bawah / Atas / Kanan (atau WASD).<br>
+      <b>HP:</b> Tap tombol panah di bagian bawah layar.
+    </p>
+    <div class="menu">
+      <button id="btnHowBack" class="btn">Kembali</button>
+    </div>
+  </div>
+</section>
+
+<section id="screenResult" class="screen hide">
+  <div class="card">
+    <div class="eyebrow" id="resEyebrow">Hasil</div>
+    <h1 id="resTitle" style="font-size:38px; margin-top:12px;">MENANG</h1>
+    <p id="resMsg">Kamu mengalahkan lawan.</p>
+    <div style="margin-top:16px; font-family:var(--sans); color:#d0d0e0; font-size:14px; line-height:1.8;">
+      Skor: <b id="resScore" style="color:var(--gold);">0</b><br>
+      Max Combo: <b id="resCombo" style="color:var(--hit);">0x</b><br>
+      Akurasi: <b id="resAcc" style="color:#48a0e8;">100%</b>
+    </div>
+    <p id="resBest" style="margin-top:10px; font-size:12px; color:var(--gold); letter-spacing:.1em; text-transform:uppercase;"></p>
+    <div class="menu">
+      <button id="btnRetry" class="btn primary">Coba Lagi</button>
+      <button id="btnMenuFromRes" class="btn">Pilih Lagu</button>
+    </div>
+  </div>
+</section>
+
+<div id="modal">
+  <div class="card">
+    <h2>PAUSE</h2>
+    <div class="menu">
+      <button id="btnResume" class="btn primary">Lanjutkan</button>
+      <button id="btnQuit" class="btn">Keluar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+/* ---------- Audio Synth ---------- */
+const AudioCtl = {
+  ctx: null, master: null,
+  init(){
+    if(this.ctx) return this.ctx;
+    try{
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.5;
+      this.master.connect(this.ctx.destination);
+      return this.ctx;
+    }catch(e){ return null; }
+  },
+  resume(){ try{ const c = this.init(); if(c && c.state === "suspended") c.resume(); }catch(e){} },
+  playTone(freq, dur, type = "square", vol = 0.3){
+    const c = this.init(); if(!c || c.state !== "running") return;
+    const t = c.currentTime;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type; o.frequency.value = freq;
+    o.connect(g); g.connect(this.master);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.start(t); o.stop(t + dur + 0.05);
+  },
+  playHit(){ this.playTone(880, 0.12, "sine", 0.45); },
+  playMiss(){ this.playTone(120, 0.25, "sawtooth", 0.35); },
+  playEnemy(lane, songData){ 
+    const freqMap = songData.enemyFreqs || [300, 350, 400, 450];
+    this.playTone(freqMap[lane] || 300, 0.15, songData.enemyType || "triangle", 0.25);
+  }
+};
+
+/* ---------- Data Lagu ---------- */
+const SONGS = {
+  duel: {
+    id: "duel", name: "Duel Senja", bpm: 140,
+    enemyName: "Penunggu Ungu", enemyColor: "#c060f0",
+    enemyBody: "#2a1a3a", enemyHead: "#4a2a5a", enemyEye: "#c060f0",
+    playerBody: "#1a2a3a", playerHead: "#2a4a6a", playerHat: "#e8c060",
+    bgTop: "#151520", bgBottom: "#0d0d15",
+    enemyFreqs: [300, 350, 400, 450], enemyType: "triangle",
+    notes: [
+      [1,0,0],[2,1,0],[3,2,0],[4,3,0],
+      [5,0,1],[6,1,1],[7,2,1],[8,3,1],
+      [9,0,0],[9.5,1,0],[10,2,0],[10.5,3,0],
+      [11,3,0],[11.5,2,0],[12,1,0],[12.5,0,0],
+      [13,0,1],[13.5,1,1],[14,2,1],[14.5,3,1],
+      [15,3,1],[15.5,2,1],[16,1,1],[16.5,0,1],
+      [17,1,0],[17.5,1,0],[18,2,0],[18.5,2,0],
+      [19,1,1],[19.5,1,1],[20,2,1],[20.5,2,1],
+      [21,0,0],[21,3,1],[22,1,0],[22,2,1],
+      [23,2,0],[23,1,1],[24,3,0],[24,0,1],
+      [25,0,0],[25.5,1,0],[26,2,0],[26.5,3,0],
+      [27,0,1],[27.5,1,1],[28,2,1],[28.5,3,1]
+    ]
+  },
+  glitch: {
+    id: "glitch", name: "Glitch", bpm: 160,
+    enemyName: "Siluet Hitam", enemyColor: "#e84848",
+    enemyBody: "#050508", enemyHead: "#0a0a10", enemyEye: "#ffffff",
+    playerBody: "#1a2a3a", playerHead: "#2a4a6a", playerHat: "#e8c060",
+    bgTop: "#2a0808", bgBottom: "#050205",
+    enemyFreqs: [180, 220, 260, 300], enemyType: "sawtooth",
+    notes: [
+      [1,0,0],[1.5,1,0],[2,2,0],[2.5,3,0],
+      [3,0,1],[3.5,1,1],[4,2,1],[4.5,3,1],
+      [5,3,0],[5.5,2,0],[6,1,0],[6.5,0,0],
+      [7,3,1],[7.5,2,1],[8,1,1],[8.5,0,1],
+      [9,0,0],[9.25,1,0],[9.5,2,0],[9.75,3,0],
+      [10,0,1],[10.25,1,1],[10.5,2,1],[10.75,3,1],
+      [11,3,0],[11.25,2,0],[11.5,1,0],[11.75,0,0],
+      [12,3,1],[12.25,2,1],[12.5,1,1],[12.75,0,1],
+      [13,1,0],[13.25,1,0],[13.5,1,0],[13.75,1,0],
+      [14,1,1],[14.25,1,1],[14.5,1,1],[14.75,1,1],
+      [15,0,0],[15.5,3,1],[16,2,0],[16.5,1,1],
+      [17,3,0],[17.5,0,1],[18,1,0],[18.5,2,1],
+      [19,0,0],[19,1,0],[19.5,2,0],[19.75,3,0],
+      [20,0,1],[20,1,1],[20.5,2,1],[20.75,3,1]
+    ]
+  },
+  kipas: {
+    id: "kipas", name: "Kipas Baja", bpm: 175,
+    enemyName: "Pendekar Bertopeng", enemyColor: "#e8c060",
+    enemyBody: "#1a0a0a", enemyHead: "#2a0a0a", enemyEye: "#e84848",
+    playerBody: "#1a2a3a", playerHead: "#2a4a6a", playerHat: "#e8c060",
+    bgTop: "#1a1408", bgBottom: "#0d0a05",
+    enemyFreqs: [250, 300, 350, 400], enemyType: "square",
+    notes: [
+      [1,0,0],[1.25,1,0],[1.5,2,0],[1.75,3,0],
+      [2,0,1],[2.25,1,1],[2.5,2,1],[2.75,3,1],
+      [3.5,0,0],[3.75,0,0],[4,3,1],[4.25,3,1],
+      [5,1,0],[5.25,2,0],[5.5,1,0],[5.75,2,0],
+      [6,1,1],[6.25,2,1],[6.5,1,1],[6.75,2,1],
+      [7.5,3,0],[8,0,1],[8.5,1,0],[9,2,1],
+      [9.5,0,0],[9.75,1,0],[10,2,0],[10.25,3,0],
+      [10.5,0,1],[10.75,1,1],[11,2,1],[11.25,3,1],
+      [12,2,0],[12.5,2,0],[13,2,1],[13.5,2,1],
+      [14,0,0],[14.25,1,0],[14.5,2,0],[14.75,3,0],
+      [15,0,1],[15.25,1,1],[15.5,2,1],[15.75,3,1],
+      [16,3,0],[16.25,2,0],[16.5,1,0],[16.75,0,0],
+      [17,3,1],[17.25,2,1],[17.5,1,1],[17.75,0,1],
+      [18,0,0],[18.5,1,0],[19,2,0],[19.5,3,0],
+      [20,0,1],[20.5,1,1],[21,2,1],[21.5,3,1]
+    ]
+  },
+  kabut: {
+    id: "kabut", name: "Bayang Kabut", bpm: 185,
+    enemyName: "Roh Asap", enemyColor: "#8888e8",
+    enemyBody: "#101018", enemyHead: "#181828", enemyEye: "#88a8ff",
+    playerBody: "#1a2a3a", playerHead: "#2a4a6a", playerHat: "#e8c060",
+    bgTop: "#0a1018", bgBottom: "#050508",
+    enemyFreqs: [200, 250, 300, 350], enemyType: "sine",
+    notes: [
+      [1,0,0],[1.5,3,0],[2,0,1],[2.5,3,1],
+      [3,1,0],[3.5,2,0],[4,1,1],[4.5,2,1],
+      [5,0,0],[5,1,0],[5.5,2,0],[5.75,3,0],
+      [6,0,1],[6,1,1],[6.5,2,1],[6.75,3,1],
+      [7,1,0],[7.25,1,0],[7.5,2,0],[7.75,2,0],
+      [8,1,1],[8.25,1,1],[8.5,2,1],[8.75,2,1],
+      [9.5,0,0],[10,0,0],[10.5,0,1],[11,0,1],
+      [11.5,3,0],[12,3,0],[12.5,3,1],[13,3,1],
+      [13.5,0,0],[13.5,3,0],[14,0,1],[14,3,1],
+      [14.5,1,0],[14.5,2,0],[15,1,1],[15,2,1],
+      [15.5,0,0],[15.75,1,0],[16,2,0],[16.25,3,0],
+      [16.5,0,1],[16.75,1,1],[17,2,1],[17.25,3,1],
+      [17.5,0,0],[17.75,2,0],[18,1,0],[18.25,3,0],
+      [18.5,0,1],[18.75,2,1],[19,1,1],[19.25,3,1],
+      [20,0,0],[20.5,0,0],[21,3,1],[21.5,3,1],
+      [22,1,0],[22.5,2,0],[23,1,1],[23.5,2,1]
+    ]
+  },
+  jantung: {
+    id: "jantung", name: "Jantung Bukit", bpm: 200,
+    enemyName: "Raksasa Batu", enemyColor: "#c84040",
+    enemyBody: "#1a0505", enemyHead: "#2a0808", enemyEye: "#f0c060",
+    playerBody: "#1a2a3a", playerHead: "#2a4a6a", playerHat: "#e8c060",
+    bgTop: "#1a0505", bgBottom: "#050202",
+    enemyFreqs: [120, 160, 200, 240], enemyType: "square",
+    notes: [
+      [1,0,0],[1,0.25,1],[1.5,1,0],[1.75,1,1],
+      [2,2,0],[2.25,2,1],[2.5,3,0],[2.75,3,1],
+      [3,0,0],[3.5,2,0],[4,0,1],[4.5,2,1],
+      [5,1,0],[5.25,1,0],[5.5,1,1],[5.75,1,1],
+      [6,3,0],[6.25,2,0],[6.5,3,1],[6.75,2,1],
+      [7,0,0],[7,0.25,1],[7.5,1,0],[7.75,1,1],
+      [8,2,0],[8.5,2,0],[9,2,1],[9.5,2,1],
+      [10,0,0],[10,0.5,1],[10.5,3,0],[10.75,3,1],
+      [11,1,0],[11.25,1,0],[11.5,2,0],[11.75,2,0],
+      [12,1,1],[12.25,1,1],[12.5,2,1],[12.75,2,1],
+      [13.5,0,0],[13.75,1,0],[14,2,0],[14.25,3,0],
+      [14.5,0,1],[14.75,1,1],[15,2,1],[15.25,3,1],
+      [16,0,0],[16.5,0,0],[17,0,1],[17.5,0,1],
+      [18,3,0],[18.5,3,0],[19,3,1],[19.5,3,1],
+      [20,1,0],[20.5,2,0],[21,1,1],[21.5,2,1],
+      [22,0,0],[22,3,0],[22.5,0,1],[22.5,3,1],
+      [23.5,1,0],[23.5,2,0],[24,1,1],[24,2,1]
+    ]
+  }
+};
+
+const SONG_IDS = ["duel", "glitch", "kipas", "kabut", "jantung"];
+
+/* ---------- Game State ---------- */
+const G = {
+  mode: "menu", song: "duel", time: 0, notes: [],
+  score: 0, combo: 0, maxCombo: 0, totalHits: 0, totalPossible: 0,
+  health: 50, keyHolds: {0:false, 1:false, 2:false, 3:false}, glitchEffect: 0
+};
+
+const canvas = $("game");
+const ctx = canvas.getContext("2d");
+let VW, VH, DPR;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  VW = window.innerWidth;
+  VH = window.innerHeight;
+  canvas.width = VW * DPR;
+  canvas.height = VH * DPR;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.scale(DPR, DPR);
+}
+window.addEventListener("resize", resize);
+resize();
+
+const NOTE_SPEED = 0.8;
+const STRUM_Y_RATIO = 0.78;
+const NOTE_SIZE = 60;
+
+function resetGame(){
+  const s = SONGS[G.song];
+  const beatMs = 60000 / s.bpm;
+  G.notes = s.notes.map(n => ({
+    time: n[0] * beatMs, lane: n[1], isPlayer: n[2] === 1,
+    hit: false, missed: false, enemySang: false
+  }));
+  G.notes.sort((a,b)=>a.time-b.time);
+  G.time = -1000;
+  G.score = 0; G.combo = 0; G.maxCombo = 0; G.totalHits = 0;
+  G.totalPossible = G.notes.filter(n=>n.isPlayer).length;
+  G.health = 50; G.glitchEffect = 0; G.mode = "playing";
+}
+
+function render(){
+  const s = SONGS[G.song];
+  const grad = ctx.createLinearGradient(0,0,0,VH);
+  grad.addColorStop(0, s.bgTop); grad.addColorStop(1, s.bgBottom);
+  ctx.fillStyle = grad; ctx.fillRect(0,0,VW,VH);
+
+  if(G.song === "glitch" && G.glitchEffect > 0){
+    for(let i=0;i<5;i++){
+      const y = Math.random()*VH; const h = 2 + Math.random()*6;
+      ctx.fillStyle = `rgba(255,0,0,${0.05 + Math.random()*0.1})`;
+      ctx.fillRect(0,y,VW,h);
+    }
+  }
+
+  drawCharacters();
+  const laneW = VW/4;
+  const strumY = VH * STRUM_Y_RATIO;
+  for(let i=0;i<4;i++){
+    const cx = i*laneW + laneW/2;
+    ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillRect(i*laneW, 0, laneW, VH);
+    ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(i*laneW, 0); ctx.lineTo(i*laneW, VH); ctx.stroke();
+    const active = G.keyHolds[i];
+    ctx.fillStyle = active ? "rgba(255,255,255,0.2)" : "rgba(21,21,32,0.8)";
+    ctx.strokeStyle = active ? "#fff" : "#444"; ctx.lineWidth = 3;
+    roundRect(ctx, cx - NOTE_SIZE/2, strumY - NOTE_SIZE/2, NOTE_SIZE, NOTE_SIZE, 10);
+    ctx.fill(); ctx.stroke();
+    drawArrow(ctx, cx, strumY, i, active ? "#fff" : "#666", active ? 1.2 : 1);
+  }
+
+  for(const note of G.notes){
+    if(note.hit || note.missed) continue;
+    const noteY = strumY - (note.time - G.time) * NOTE_SPEED;
+    if(noteY < -NOTE_SIZE || noteY > VH + NOTE_SIZE) continue;
+    const cx = note.lane * laneW + laneW/2;
+    ctx.save(); ctx.translate(cx, noteY);
+    ctx.shadowColor = note.isPlayer ? "#48e8a0" : s.enemyColor; ctx.shadowBlur = 15;
+    ctx.fillStyle = note.isPlayer ? "#48e8a0" : s.enemyColor;
+    roundRect(ctx, -NOTE_SIZE/2, -NOTE_SIZE/2, NOTE_SIZE, NOTE_SIZE, 10); ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = "#fff"; ctx.lineWidth = 3;
+    roundRect(ctx, -NOTE_SIZE/2, -NOTE_SIZE/2, NOTE_SIZE, NOTE_SIZE, 10); ctx.stroke();
+    drawArrow(ctx, 0, 0, note.lane, "#fff", 1.2); ctx.restore();
+  }
+}
+
+function drawCharacters(){
+  const s = SONGS[G.song];
+  const ex = VW * 0.25; const ey = VH * 0.55 + Math.sin(G.time * 0.005) * 10;
+  ctx.save(); ctx.translate(ex, ey);
+  ctx.fillStyle = s.enemyBody; ctx.beginPath(); ctx.ellipse(0, 40, 35, 50, 0, 0, 6.28); ctx.fill();
+  ctx.fillStyle = s.enemyHead; ctx.beginPath(); ctx.arc(0, -20, 25, 0, 6.28); ctx.fill();
+  ctx.fillStyle = s.enemyEye; ctx.beginPath(); ctx.arc(-8, -25, 5, 0, 6.28); ctx.fill();
+  ctx.beginPath(); ctx.arc(8, -25, 5, 0, 6.28); ctx.fill();
+  if(G.song === "glitch"){
+    ctx.shadowColor = "#fff"; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(-8, -25, 5, 0, 6.28); ctx.fill();
+    ctx.beginPath(); ctx.arc(8, -25, 5, 0, 6.28); ctx.fill();
+  }
+  ctx.restore();
+
+  const px = VW * 0.75; const py = VH * 0.55 + Math.cos(G.time * 0.005) * 10;
+  ctx.save(); ctx.translate(px, py);
+  ctx.fillStyle = s.playerBody; ctx.beginPath(); ctx.ellipse(0, 40, 30, 45, 0, 0, 6.28); ctx.fill();
+  ctx.fillStyle = s.playerHead; ctx.beginPath(); ctx.arc(0, -15, 22, 0, 6.28); ctx.fill();
+  ctx.fillStyle = s.playerHat; ctx.beginPath(); ctx.ellipse(0, -32, 30, 8, 0, 0, 6.28); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-6, -18, 4, 0, 6.28); ctx.fill();
+  ctx.beginPath(); ctx.arc(6, -18, 4, 0, 6.28); ctx.fill();
+  ctx.restore();
+}
+
+function drawArrow(c, x, y, dir, color, scale){
+  c.save(); c.translate(x, y); c.scale(scale, scale); c.fillStyle = color; c.beginPath();
+  if(dir === 0){ c.moveTo(-15,0); c.lineTo(5,-15); c.lineTo(5,15); }
+  else if(dir === 1){ c.moveTo(0,15); c.lineTo(-15,-5); c.lineTo(15,-5); }
+  else if(dir === 2){ c.moveTo(0,-15); c.lineTo(-15,5); c.lineTo(15,5); }
+  else { c.moveTo(15,0); c.lineTo(-5,-15); c.lineTo(-5,15); }
+  c.closePath(); c.fill(); c.restore();
+}
+function roundRect(c, x, y, w, h, r){
+  c.beginPath(); c.moveTo(x+r, y);
+  c.arcTo(x+w, y, x+w, y+h, r); c.arcTo(x+w, y+h, x, y+h, r);
+  c.arcTo(x, y+h, x, y, r); c.arcTo(x, y, x+w, y, r); c.closePath();
+}
+
+let lastTs = 0;
+function loop(ts){
+  if(!lastTs) lastTs = ts;
+  const dt = ts - lastTs; lastTs = ts;
+  if(G.mode === "playing") updateLogic(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+function updateLogic(dt){
+  G.time += dt;
+  const hitWindowGood = 90; const hitWindowBad = 150;
+
+  if(G.song === "glitch") G.glitchEffect = Math.max(0, G.glitchEffect - dt*0.001);
+
+  for(const note of G.notes){
+    if(note.hit || note.missed) continue;
+    const timeDiff = G.time - note.time;
+
+    if(!note.isPlayer && timeDiff >= 0 && timeDiff <= 50 && !note.enemySang){
+      AudioCtl.playEnemy(note.lane, SONGS[G.song]);
+      note.enemySang = true; note.hit = true;
+      if(G.song === "glitch") G.glitchEffect = 0.3;
+      continue;
+    }
+
+    if(note.isPlayer && timeDiff > hitWindowBad){
+      note.missed = true; G.combo = 0; G.health = Math.max(0, G.health - 8);
+      AudioCtl.playMiss(); updateHud();
+      if(G.health <= 0) gameOver();
+    }
+  }
+
+  const allDone = G.notes.every(n => n.hit || n.missed);
+  if(allDone && G.time > 5000) winGame();
+}
+
+function pressKey(lane){
+  if(G.mode !== "playing") return;
+  G.keyHolds[lane] = true;
+  const hitWindowGood = 90; const hitWindowBad = 150;
+  for(const note of G.notes){
+    if(note.hit || note.missed || note.lane !== lane || !note.isPlayer) continue;
+    const timeDiff = Math.abs(G.time - note.time);
+    if(timeDiff < hitWindowBad){
+      note.hit = true; G.totalHits++;
+      if(timeDiff < hitWindowGood){ G.score += 350; G.combo++; G.health = Math.min(100, G.health + 2); AudioCtl.playHit(); }
+      else { G.score += 100; G.combo++; G.health = Math.min(100, G.health + 1); AudioCtl.playHit(); }
+      G.maxCombo = Math.max(G.maxCombo, G.combo); updateHud();
+      break;
+    }
+  }
+}
+function releaseKey(lane){ G.keyHolds[lane] = false; }
+
+function updateHud(){
+  $("hudScore").textContent = G.score;
+  $("hudCombo").textContent = G.combo + "x";
+  const totalPossible = G.totalPossible || 1;
+  $("hudAcc").textContent = Math.round((G.totalHits / totalPossible) * 100) + "%";
+  $("healthLeft").style.width = (G.health / 2) + "%";
+  $("healthRight").style.width = (50 - G.health / 2) + "%";
+}
+
+window.addEventListener("keydown", (e)=>{
+  if(e.repeat) return;
+  const k = e.key.toLowerCase();
+  if(k === "arrowleft" || k === "a"){ pressKey(0); e.preventDefault(); }
+  else if(k === "arrowdown" || k === "s"){ pressKey(1); e.preventDefault(); }
+  else if(k === "arrowup" || k === "w"){ pressKey(2); e.preventDefault(); }
+  else if(k === "arrowright" || k === "d"){ pressKey(3); e.preventDefault(); }
+  if(k === "p" || k === "escape"){
+    if(G.mode === "playing") pauseGame(); else if(G.mode === "paused") resumeGame();
+  }
+});
+window.addEventListener("keyup", (e)=>{
+  const k = e.key.toLowerCase();
+  if(k === "arrowleft" || k === "a") releaseKey(0);
+  else if(k === "arrowdown" || k === "s") releaseKey(1);
+  else if(k === "arrowup" || k === "w") releaseKey(2);
+  else if(k === "arrowright" || k === "d") releaseKey(3);
+});
+
+document.querySelectorAll(".tbtn").forEach(btn => {
+  const lane = parseInt(btn.dataset.lane);
+  btn.addEventListener("pointerdown", (e)=>{ e.preventDefault(); pressKey(lane); btn.classList.add("pressed"); });
+  btn.addEventListener("pointerup", (e)=>{ e.preventDefault(); releaseKey(lane); btn.classList.remove("pressed"); });
+  btn.addEventListener("pointercancel", ()=>{ releaseKey(lane); btn.classList.remove("pressed"); });
+  btn.addEventListener("pointerleave", ()=>{ if(!btn.classList.contains("pressed")) return; releaseKey(lane); btn.classList.remove("pressed"); });
+});
+
+function startSong(songId){
+  G.song = songId; AudioCtl.resume(); resetGame();
+  $("screenMenu").classList.add("hide"); $("screenHow").classList.add("hide"); $("screenResult").classList.add("hide");
+  $("hud").classList.add("on");
+  if("ontouchstart" in window) $("touchPad").classList.add("on");
+  updateHud();
+}
+function pauseGame(){ G.mode = "paused"; $("modal").classList.add("on"); }
+function resumeGame(){ G.mode = "playing"; $("modal").classList.remove("on"); lastTs = performance.now(); }
+function gameOver(){ showResult(false); }
+function winGame(){ showResult(true); }
+
+function showResult(isWin){
+  G.mode = "result";
+  $("hud").classList.remove("on"); $("touchPad").classList.remove("on"); $("screenResult").classList.remove("hide");
+  $("resEyebrow").textContent = isWin ? "Lagu Selesai" : "Game Over";
+  $("resEyebrow").style.color = isWin ? "var(--hit)" : "var(--miss)";
+  $("resTitle").textContent = isWin ? "MENANG" : "KALAH";
+  $("resMsg").textContent = isWin ? "Kamu mengalahkan " + SONGS[G.song].enemyName + "." : "Nyawa habis. Coba lagi.";
+  $("resScore").textContent = G.score;
+  $("resCombo").textContent = G.maxCombo + "x";
+  $("resAcc").textContent = Math.round((G.totalHits / (G.totalPossible||1)) * 100) + "%";
+  
+  const bestKey = "rhythm_duel_" + G.song;
+  const prev = parseInt(localStorage.getItem(bestKey) || "0");
+  if(G.score > prev){ localStorage.setItem(bestKey, G.score); $("resBest").textContent = "★ Rekor baru!"; }
+  else { $("resBest").textContent = "Rekor sebelumnya: " + prev; }
+  updateBestLabels();
+}
+
+function updateBestLabels(){
+  SONG_IDS.forEach(id => {
+    const best = parseInt(localStorage.getItem("rhythm_duel_" + id) || "0");
+    const el = document.getElementById("best-" + id);
+    if(el) el.textContent = best > 0 ? best : "—";
+  });
+}
+
+function buildSongList(){
+  const list = $("songList"); list.innerHTML = "";
+  SONG_IDS.forEach((id) => {
+    const s = SONGS[id];
+    const btn = document.createElement("button");
+    btn.className = "song-item"; btn.id = "song-" + id;
+    btn.innerHTML = `
+      <div class="icon" style="background:${s.enemyColor};">♪</div>
+      <div class="info">
+        <div class="name">${s.name}</div>
+        <div class="desc">${s.bpm} BPM · ${s.enemyName}</div>
+      </div>
+      <div class="best" id="best-${id}">—</div>
+    `;
+    btn.addEventListener("click", ()=>startSong(id));
+    list.appendChild(btn);
+  });
+  updateBestLabels();
+}
+
+buildSongList();
+$("btnHow").addEventListener("click", ()=>{ $("screenMenu").classList.add("hide"); $("screenHow").classList.remove("hide"); });
+$("btnHowBack").addEventListener("click", ()=>{ $("screenHow").classList.add("hide"); $("screenMenu").classList.remove("hide"); });
+$("btnRetry").addEventListener("click", ()=>startSong(G.song));
+$("btnMenuFromRes").addEventListener("click", ()=>{ $("screenResult").classList.add("hide"); $("screenMenu").classList.remove("hide"); G.mode = "menu"; });
+$("btnResume").addEventListener("click", resumeGame);
+$("btnQuit").addEventListener("click", ()=>{
+  G.mode = "menu"; $("modal").classList.remove("on"); $("hud").classList.remove("on"); $("touchPad").classList.remove("on"); $("screenMenu").classList.remove("hide");
+});
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
